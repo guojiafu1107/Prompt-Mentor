@@ -67,9 +67,8 @@ const rawPrompt = ref('')
 const loading = ref(false)
 const result = ref(null)
 
-// 从环境变量获取 API 配置
-const API_KEY = import.meta.env.VITE_ZHIPU_API_KEY || ''
-const API_URL = 'https://open.bigmodel.cn/api/paas/v4/chat/completions'
+// Cloudflare Worker API 地址（部署后替换为实际地址）
+const API_URL = 'https://prompt-mentor-api.your-username.workers.dev'
 
 const scoreClass = computed(() => {
   const score = result.value?.score
@@ -82,52 +81,25 @@ const scoreClass = computed(() => {
 const handleAnalyze = async () => {
   if (!rawPrompt.value.trim()) return
   
-  if (!API_KEY) {
-    alert('请先配置 API Key')
-    return
-  }
-  
   loading.value = true
   try {
-    const response = await fetch(API_URL, {
+    const response = await fetch(`${API_URL}/api/analyze`, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${API_KEY}`
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: 'glm-4-flash',
-        messages: [
-          {
-            role: 'system',
-            content: '你是一个 Prompt 诊断专家。请分析用户提供的 Prompt，给出评分（0-100）、分析和优化建议。请以 JSON 格式返回：{"score": 分数, "analysis": "分析内容", "suggestions": ["建议1", "建议2"], "optimizedPrompt": "优化后的Prompt"}'
-          },
-          {
-            role: 'user',
-            content: rawPrompt.value
-          }
-        ]
+        prompt: rawPrompt.value
       })
     })
     
     const parsed = await response.json()
     
-    // 解析智谱 API 的响应
-    if (parsed.choices && parsed.choices[0]) {
-      const content = parsed.choices[0].message.content
-      // 尝试解析 JSON 格式的回复
-      try {
-        result.value = JSON.parse(content)
-      } catch {
-        result.value = {
-          score: 75,
-          analysis: content,
-          suggestions: ['建议更具体地描述需求', '添加更多上下文信息']
-        }
-      }
-    } else {
-      result.value = parsed
+    if (parsed.error) {
+      throw new Error(parsed.error)
     }
+    
+    result.value = parsed
     
     // 保存到历史记录
     promptStore.addToHistory({

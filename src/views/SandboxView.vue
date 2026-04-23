@@ -43,43 +43,34 @@ const testPrompt = ref('')
 const loading = ref(false)
 const response = ref('')
 
-// 从环境变量获取 API 配置
-const API_KEY = import.meta.env.VITE_ZHIPU_API_KEY || ''
-const API_URL = 'https://open.bigmodel.cn/api/paas/v4/chat/completions'
+// Cloudflare Worker API 地址（部署后替换为实际地址）
+const API_URL = 'https://prompt-mentor-api.your-username.workers.dev'
 
 const runTest = async () => {
   if (!testPrompt.value.trim()) return
-  
-  if (!API_KEY) {
-    alert('请先配置 API Key')
-    return
-  }
   
   loading.value = true
   response.value = ''
   
   try {
-    const result = await fetch(API_URL, {
+    const result = await fetch(`${API_URL}/api/chat`, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${API_KEY}`
+        'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: 'glm-4-flash',
-        messages: [
-          {
-            role: 'user',
-            content: testPrompt.value
-          }
-        ]
+        prompt: testPrompt.value
       })
     })
     
     const parsed = await result.json()
     
-    if (parsed.choices && parsed.choices[0]) {
-      response.value = parsed.choices[0].message.content
+    if (parsed.error) {
+      throw new Error(parsed.error)
+    }
+    
+    if (parsed.content) {
+      response.value = parsed.content
     } else {
       response.value = JSON.stringify(parsed)
     }
